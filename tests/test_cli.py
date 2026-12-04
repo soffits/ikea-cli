@@ -295,9 +295,6 @@ def test_parse_filters():
         cli.parse_filters(["=x"])
 
 
-# --------------------------------------------------------------------------- review round
-
-
 def test_network_error_exit_code(run, router):
     def down(request):
         raise httpx.ConnectError("down", request=request)

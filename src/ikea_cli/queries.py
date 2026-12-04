@@ -1,5 +1,3 @@
-"""GraphQL documents for the purchase-history and favourites services."""
-
 DATE_FRAGMENT = """
 fragment DateAndTime on DateAndTime {
   date
@@ -121,8 +119,6 @@ query OrderStatus($orderNumber: String!) {
 """
     + DATE_FRAGMENT
 )
-
-# Favourites ----------------------------------------------------------------
 
 LIST_FRAGMENT = """
 fragment ListFields on List {

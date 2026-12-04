@@ -1,5 +1,3 @@
-"""Unofficial command-line client and Python library for the IKEA website."""
-
 __version__ = "0.2.0"
 
 from .client import IkeaClient

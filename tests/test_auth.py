@@ -28,9 +28,6 @@ def make_auth(router: Router, **kwargs) -> auth.Auth:
     return auth.Auth(Settings(country="ca"), Paths.default(), transport, **kwargs)
 
 
-# --------------------------------------------------------------------------- PKCE and URLs
-
-
 def test_pkce_challenge_matches_verifier():
     verifier, challenge = auth.make_pkce()
     assert 43 <= len(verifier) <= 128
@@ -61,13 +58,10 @@ def test_authorize_url_rejects_unknown_mode():
 
 def test_unconfigured_market_needs_auth_settings():
     with pytest.raises(ConfigError):
-        Settings(country="ae", language="en").auth_market()  # its website signs in without a public client id
+        Settings(country="ae", language="en").auth_market()
     market = Settings(country="ae", language="en", auth_domain="ae.accounts.example", auth_client_id="abc").auth_market()
     assert market.domain == "ae.accounts.example"
     assert Settings(country="se").auth_market().domain == "se.accounts.ikea.com"
-
-
-# --------------------------------------------------------------------------- pasted input
 
 
 def test_parse_web_message_page_with_unquoted_keys():
@@ -123,9 +117,6 @@ def test_normalize_cookie():
         auth.normalize_cookie("   ")
 
 
-# --------------------------------------------------------------------------- helpers
-
-
 def test_jwt_claims_and_durations():
     token = make_jwt({"exp": 123, "sub": "x"})
     assert auth.jwt_claims(token)["exp"] == 123
@@ -153,9 +144,6 @@ def test_session_from_token_response_requires_token():
         auth.Session.from_token_response({}, "ca", "login")
 
 
-# --------------------------------------------------------------------------- storage
-
-
 def test_session_store_is_private_and_atomic(isolated_env):
     store = auth.SessionStore(Paths.default())
     s = auth.Session(access_token=access_token(), expires_at=time.time() + 60, country="ca", refresh_token="r")
@@ -179,9 +167,6 @@ def test_damaged_session_file_is_reported(isolated_env, content):
         auth.SessionStore(Paths.default()).load("ca")
     assert "damaged" in exc.value.message
     assert "logout --local-only" in exc.value.hint
-
-
-# --------------------------------------------------------------------------- token provider
 
 
 def test_user_token_requires_login(router):
@@ -309,9 +294,6 @@ def test_logout_local_only_does_not_call_ikea(router):
     assert router.requests == []
 
 
-# --------------------------------------------------------------------------- guest
-
-
 def test_guest_token_is_cached(router, isolated_env):
     add_guest(router)
     a = make_auth(router)
@@ -336,9 +318,6 @@ def test_shopper_token_prefers_account(router):
     assert a.shopper_token(guest=True)[1] is True
 
 
-# --------------------------------------------------------------------------- review round: refresh edge cases
-
-
 def test_refresh_keeps_id_token_when_not_returned(router):
     router.add("POST", TOKEN_URL, {"access_token": access_token(), "refresh_token": "r2"})
     a = make_auth(router)
@@ -355,7 +334,7 @@ def test_refresh_keeps_id_token_when_not_returned(router):
 
 
 def test_rotated_refresh_token_is_saved_even_if_the_rest_fails(router):
-    router.add("POST", TOKEN_URL, {"refresh_token": "r2"})  # no access token: parsing fails after rotation
+    router.add("POST", TOKEN_URL, {"refresh_token": "r2"})
     a = make_auth(router)
     a.store.save(auth.Session(access_token=access_token(expires_in=-5), expires_at=time.time() - 5, country="ca", refresh_token="r1"))
     with pytest.raises(LoginError):
@@ -428,9 +407,6 @@ def test_pending_login_expires(isolated_env):
     assert store.load_pending()["state"] == "s"
     store.save_pending({"verifier": "v", "state": "s", "country": "ca", "created_at": "garbage"})
     assert store.load_pending() is None
-
-
-# --------------------------------------------------------------------------- review round: login/logout
 
 
 def test_expired_import_keeps_existing_session(router):

@@ -1,10 +1,3 @@
-"""IKEA markets: which countries and languages the website platform serves, and how each one differs.
-
-The table lives in ``markets.json`` next to this file. It is generated from IKEA's own public
-pages by ``scripts/update_markets.py`` (country picker, each market's login settings, prices
-from a product search), so it can be refreshed when IKEA adds or changes a market.
-"""
-
 from __future__ import annotations
 
 import functools
@@ -15,15 +8,11 @@ from typing import Any
 
 from .errors import UnsupportedMarket
 
-# Markets whose guest features (search, product, stores, stock, delivery, guest cart and lists,
-# login link) were checked against the live website, with the date of the last check.
 TESTED: dict[str, str] = {cc: "2026-10-22" for cc in ("ae", "au", "ca", "de", "es", "fr", "gb", "jp", "kr", "se", "us")}
 
 
 @dataclass(frozen=True)
 class PriceFormat:
-    """How IKEA writes prices in one market and language."""
-
     prefix: str = ""
     suffix: str = ""
     decimals: int = 2
@@ -45,7 +34,7 @@ class PriceFormat:
     def format(self, amount: float, currency: str | None = None) -> str:
         decimals = self.decimals
         if decimals == 0 and round(amount) != round(amount, 2):
-            decimals = 2  # e.g. a price before tax in a market that shows whole numbers
+            decimals = 2
         whole, _, frac = f"{abs(amount):,.{decimals}f}".partition(".")
         text = whole.replace(",", self.group) + (self.decimal + frac if frac else "")
         prefix, suffix = self.prefix, self.suffix
@@ -69,8 +58,6 @@ class Market:
     auth_domain: str | None = None
     auth_client_id: str | None = None
     keywords: tuple[str, ...] = ()
-    # Shared services checked as a guest when the table was made: "cart", "lists", "delivery".
-    # A missing entry means "not checked" and is treated as available.
     features: dict[str, bool] = field(default_factory=dict)
 
     @classmethod
@@ -92,13 +79,11 @@ class Market:
 
     @property
     def has_shop(self) -> bool:
-        """False when IKEA's search returned no priced products here (e.g. a website without an online range)."""
 
         return bool(self.currency)
 
     @property
     def tested(self) -> str | None:
-        """Date of the last live check of the guest features, or None."""
 
         return TESTED.get(self.country)
 
@@ -147,7 +132,6 @@ def all_markets() -> dict[str, Market]:
 
 
 def other_sites() -> dict[str, dict[str, Any]]:
-    """Countries with an IKEA website that is not on the shared platform (franchise or regional sites)."""
 
     return dict(_table().get("other_sites") or {})
 
@@ -159,7 +143,6 @@ def get(country: str | None) -> Market | None:
 
 
 def resolve(country: str, language: str | None = None) -> tuple[Market, str]:
-    """Return (market, language) or raise UnsupportedMarket with a message that says why."""
 
     cc = country.lower()
     market = get(cc)
@@ -196,7 +179,6 @@ def resolve(country: str, language: str | None = None) -> tuple[Market, str]:
 
 
 def search(query: str | None = None) -> list[Market]:
-    """Markets whose code, name or IKEA keywords contain the query (case-insensitive)."""
 
     found = sorted(all_markets().values(), key=lambda m: m.name)
     if not query:

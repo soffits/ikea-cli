@@ -1,5 +1,3 @@
-"""Settings, market constants and on-disk locations."""
-
 from __future__ import annotations
 
 import contextlib
@@ -18,7 +16,6 @@ from .errors import ConfigError, MarketNotSet
 
 APP_NAME = "ikea-cli"
 
-# Public identifiers the IKEA website itself sends from the browser. They are not secrets.
 GUEST_CLIENT_ID = "b477b9e4-b836-40fb-842f-43db89dd3c52"
 STOCK_CLIENT_ID = "ef382663-a2a5-40d4-8afe-f0634821c0ed"
 CART_BFF_CLIENT_ID = "c3077c7d-d57c-4206-9a77-a55e01211b1b"
@@ -29,8 +26,6 @@ FAVOURITES_CLIENT_ID = "fe88ae57-2c34-4b14-8979-b915872886f7"
 
 @dataclass(frozen=True)
 class AuthMarket:
-    """Auth0 settings for one market's IKEA account login."""
-
     domain: str
     client_id: str
     audience: str = "https://retail.api.ikea.com"
@@ -43,12 +38,6 @@ _STORE_RE = re.compile(r"^[0-9]{3,5}$")
 
 @dataclass
 class Settings:
-    """Where and how to talk to IKEA.
-
-    ``country`` has no default: IKEA runs a separate shop per country, so it must be chosen
-    (see ``ikea markets``). ``language`` defaults to the market's main language.
-    """
-
     country: str | None = None
     language: str | None = None
     store: str | None = None
@@ -56,7 +45,6 @@ class Settings:
     auth_domain: str | None = None
     auth_client_id: str | None = None
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
-    # True when no country was configured and the 0.1 default (Canada) was applied for an existing setup.
     implicit_country: bool = field(default=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -80,7 +68,6 @@ class Settings:
             self.postal_code = normalize_postal_code(self.postal_code)
 
     def market(self) -> markets.Market:
-        """The configured market. Raises if none is set, or if ikea-cli cannot serve it."""
 
         if not self.country:
             raise MarketNotSet()
@@ -151,7 +138,6 @@ class Paths:
 
 
 def load_settings(paths: Paths, overrides: dict[str, Any] | None = None) -> Settings:
-    """Read the config file, then apply IKEA_* environment variables, then explicit overrides."""
 
     data: dict[str, Any] = {}
     if paths.config_file.exists():
@@ -175,7 +161,6 @@ def load_settings(paths: Paths, overrides: dict[str, Any] | None = None) -> Sett
             data[key] = value
     implicit = False
     if not data.get("country") and _used_before_markets(paths):
-        # ikea-cli 0.1 only served Canada and did not store the country; keep existing setups working.
         data["country"] = LEGACY_COUNTRY
         implicit = True
     known = {f.name for f in fields(Settings)} - {"extra", "implicit_country"}
@@ -188,7 +173,6 @@ LEGACY_COUNTRY = "ca"
 
 
 def _used_before_markets(paths: Paths) -> bool:
-    """True if this computer has settings or sessions from a version that always used Canada."""
 
     if paths.config_file.exists():
         return True
@@ -213,7 +197,6 @@ def read_config_file(paths: Paths) -> dict[str, Any]:
 
 
 def write_private_json(path: Path, data: Any) -> None:
-    """Write JSON atomically with 0600 permissions (directory 0700)."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):

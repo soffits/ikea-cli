@@ -1,9 +1,3 @@
-"""Turn raw IKEA API responses into small, stable dictionaries.
-
-These shapes are what `--json` prints and what library users get back. Keep them flat,
-keep key names stable, and add a field rather than renaming one.
-"""
-
 from __future__ import annotations
 
 import re
@@ -16,7 +10,6 @@ _URL_ITEM_RE = re.compile(r"-(?P<prefix>s)?(?P<digits>\d{8})/?(?:[?#].*)?$")
 
 
 def parse_item_ref(ref: str) -> tuple[str, str | None]:
-    """Accept '30449908', '304.499.08', 's09563608' or a product URL. Return (8 digits, 'SPR'|'ART'|None)."""
 
     raw = str(ref).strip()
     if raw.startswith(("http://", "https://")) or "/p/" in raw:
@@ -50,7 +43,6 @@ def _num(value: Any) -> float | None:
 
 
 def _price_pair(obj: Any) -> float | None:
-    """Pick inclTax when present, else exclTax (some markets, e.g. in North America, show prices before tax)."""
 
     if not isinstance(obj, dict):
         return _num(obj)
@@ -67,9 +59,6 @@ def _dig(obj: Any, *path: Any) -> Any:
         else:
             return None
     return obj
-
-
-# --------------------------------------------------------------------------- search
 
 
 def search_product(p: dict[str, Any]) -> dict[str, Any]:
@@ -172,9 +161,6 @@ def suggestions(data: dict[str, Any]) -> list[str]:
     return out
 
 
-# --------------------------------------------------------------------------- product
-
-
 def product_summary(data: dict[str, Any]) -> dict[str, Any]:
     rating = _dig(data, "experimental", "rating") or {}
     return {
@@ -194,7 +180,6 @@ def product_summary(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def product_detail(page: dict[str, Any], summary: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Build product details from the product page's embedded data (`pageProps`)."""
 
     product = page.get("product") or {}
     info = page.get("productInformationSectionProps") or {}
@@ -275,9 +260,6 @@ def product_detail(page: dict[str, Any], summary: dict[str, Any] | None = None) 
     return out
 
 
-# --------------------------------------------------------------------------- stores and stock
-
-
 def store(raw: dict[str, Any], country: str | None = None) -> dict[str, Any]:
     address = raw.get("address") or {}
     return {
@@ -299,7 +281,6 @@ def store(raw: dict[str, Any], country: str | None = None) -> dict[str, Any]:
 def _province(code: Any, country: str | None = None) -> str | None:
     if not isinstance(code, str) or not code:
         return None
-    # The store list prefixes the country ("USCA", "GBABE", "JP04"); show just the region part.
     if country and len(code) > 2 and code[:2].upper() == country.upper():
         return code[2:]
     return code[2:] if country is None and len(code) == 4 else code
@@ -370,7 +351,7 @@ def stock(data: dict[str, Any], stores_by_id: dict[str, dict[str, Any]], languag
         cc = _dig(a, "buyingOption", "cashCarry") or {}
         avail = cc.get("availability") or {}
         if code not in stores_by_id and not avail:
-            continue  # pick-up points and distribution centres without store stock
+            continue
         msg = _dig(avail, "probability", "thisDay", "messageType")
         restocks = [
             {
@@ -437,9 +418,6 @@ def fulfilment(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# --------------------------------------------------------------------------- cart
-
-
 def cart(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(data.get("cart"), dict) or "cart" in data:
         data = data.get("cart") or {"empty": True}
@@ -488,9 +466,6 @@ def _int(value: Any) -> int | None:
     return None if n is None else round(n)
 
 
-# --------------------------------------------------------------------------- favourites
-
-
 def fav_list(raw: dict[str, Any]) -> dict[str, Any]:
     items = []
     for it in raw.get("items") or []:
@@ -516,9 +491,6 @@ def fav_list(raw: dict[str, Any]) -> dict[str, Any]:
         "quantity": raw.get("quantity"),
         "items": items,
     }
-
-
-# --------------------------------------------------------------------------- orders
 
 
 def _date(obj: Any) -> str | None:
@@ -599,9 +571,6 @@ def purchase_detail(p: dict[str, Any], kind: str) -> dict[str, Any]:
         ],
         "deliveries": delivery_methods(p.get("deliveryMethods")),
     }
-
-
-# --------------------------------------------------------------------------- loyalty
 
 
 def mask(value: Any, keep: int = 4) -> str | None:

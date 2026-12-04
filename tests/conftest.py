@@ -1,5 +1,3 @@
-"""Shared test helpers. Tests never touch the network or the developer's own session."""
-
 from __future__ import annotations
 
 import base64
@@ -43,7 +41,6 @@ def access_token(expires_in: float = 3600, **extra: Any) -> str:
 
 @pytest.fixture(autouse=True)
 def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point every run at a temporary home and drop IKEA_* variables from the real environment."""
 
     import os
 
@@ -51,7 +48,6 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         if key.startswith("IKEA_"):
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("IKEA_CLI_HOME", str(tmp_path / "home"))
-    # Most tests use one market; tests about choosing a market remove this.
     monkeypatch.setenv("IKEA_COUNTRY", "ca")
     return tmp_path / "home"
 
@@ -60,8 +56,6 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 
 class Router:
-    """Route requests by (method, host, path) to handlers and record everything that was sent."""
-
     def __init__(self) -> None:
         self.routes: list[tuple[str, str, str, Handler]] = []
         self.requests: list[httpx.Request] = []
