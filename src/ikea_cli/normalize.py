@@ -61,7 +61,6 @@ def _dig(obj: Any, *path: Any) -> Any:
     return obj
 
 
-
 def search_product(p: dict[str, Any]) -> dict[str, Any]:
     price = p.get("salesPrice") or {}
     category = None
@@ -162,7 +161,6 @@ def suggestions(data: dict[str, Any]) -> list[str]:
     return out
 
 
-
 def product_summary(data: dict[str, Any]) -> dict[str, Any]:
     rating = _dig(data, "experimental", "rating") or {}
     return {
@@ -260,7 +258,6 @@ def product_detail(page: dict[str, Any], summary: dict[str, Any] | None = None) 
         r.get("id"): r.get("value") for r in product.get("secondaryRatings") or [] if isinstance(r, dict) and r.get("id")
     }
     return out
-
 
 
 def store(raw: dict[str, Any], country: str | None = None) -> dict[str, Any]:
@@ -421,7 +418,6 @@ def fulfilment(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-
 def cart(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(data.get("cart"), dict) or "cart" in data:
         data = data.get("cart") or {"empty": True}
@@ -470,7 +466,6 @@ def _int(value: Any) -> int | None:
     return None if n is None else round(n)
 
 
-
 def fav_list(raw: dict[str, Any]) -> dict[str, Any]:
     items = []
     for it in raw.get("items") or []:
@@ -496,7 +491,6 @@ def fav_list(raw: dict[str, Any]) -> dict[str, Any]:
         "quantity": raw.get("quantity"),
         "items": items,
     }
-
 
 
 def _date(obj: Any) -> str | None:
@@ -577,7 +571,6 @@ def purchase_detail(p: dict[str, Any], kind: str) -> dict[str, Any]:
         ],
         "deliveries": delivery_methods(p.get("deliveryMethods")),
     }
-
 
 
 def mask(value: Any, keep: int = 4) -> str | None:

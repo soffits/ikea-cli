@@ -26,7 +26,6 @@ FAVOURITES_CLIENT_ID = "fe88ae57-2c34-4b14-8979-b915872886f7"
 
 @dataclass(frozen=True)
 class AuthMarket:
-
     domain: str
     client_id: str
     audience: str = "https://retail.api.ikea.com"
@@ -39,7 +38,6 @@ _STORE_RE = re.compile(r"^[0-9]{3,5}$")
 
 @dataclass
 class Settings:
-
     country: str | None = None
     language: str | None = None
     store: str | None = None

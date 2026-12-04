@@ -13,7 +13,6 @@ TESTED: dict[str, str] = {cc: "2026-10-22" for cc in ("ae", "au", "ca", "de", "e
 
 @dataclass(frozen=True)
 class PriceFormat:
-
     prefix: str = ""
     suffix: str = ""
     decimals: int = 2

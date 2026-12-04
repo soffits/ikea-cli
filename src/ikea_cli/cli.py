@@ -21,7 +21,6 @@ from .output import dump_json, envelope_error, envelope_ok, kv, money, table
 MAX_STDIN = 1_000_000
 
 
-
 class Parser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # pragma: no cover
         raise UsageError(message, hint=f"Run `{self.prog} --help` for usage.")
@@ -117,7 +116,6 @@ def parse_filters(values: Sequence[str] | None) -> dict[str, Any]:
         vals = [x.strip() for x in val.split(",") if x.strip()]
         out[key] = (existing if isinstance(existing, list) else []) + vals if vals else True
     return out
-
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -322,7 +320,6 @@ def confirm(ctx: Context, question: str, yes: bool) -> None:
         raise UsageError("Cancelled.")
 
 
-
 LOGIN_STEPS_PAGE = """\
 How to log in (your password is only ever typed on ikea.com):
 
@@ -484,7 +481,6 @@ def _who(summary: dict[str, Any]) -> str:
     return f" as {name}" if name else ""
 
 
-
 def h_config(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     action = args.action or "show"
     if action == "path":
@@ -606,7 +602,6 @@ def h_markets(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     return data, text
 
 
-
 def h_search(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     if args.page < 1:
         raise UsageError("--page starts at 1.")
@@ -710,7 +705,6 @@ def h_product(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     if p.get("images"):
         parts.append(f"Images: {len(p['images'])} (see --json)")
     return p, "\n\n".join(x for x in parts if x)
-
 
 
 def h_stores(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
@@ -827,7 +821,6 @@ def h_delivery(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]
     return result, "\n".join(lines) + "\n\n" + table(rows, ["Item", "Delivery", "Collect", "In store", "Restock"])
 
 
-
 def render_cart(cart: dict[str, Any], price: Callable[[Any, str | None], str] = money) -> str:
     who = "Guest cart" if cart.get("guest") else "Your IKEA cart"
     if cart["empty"] or not cart["items"]:
@@ -893,7 +886,6 @@ def h_cart(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     raise UsageError("Choose an action: show, add, set, remove, clear, coupon.")
 
 
-
 def render_list(lst: dict[str, Any], price: Callable[[Any, str | None], str] = money) -> str:
     title = f"{lst['name'] or '(unnamed list)'}{' [selected]' if lst['selected'] else ''}  id {lst['list_id']}"
     if not lst["items"]:
@@ -938,7 +930,6 @@ def h_lists(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
         lst = cl.list_remove(args.items, list_ref=args.list)
         return lst, render_list(lst, ctx.money)
     raise UsageError("Unknown lists action.")
-
 
 
 def h_orders(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:

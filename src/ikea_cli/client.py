@@ -63,7 +63,6 @@ _CATEGORY_LINK_RE = re.compile(
 
 
 class IkeaClient:
-
     def __init__(
         self,
         settings: Settings | None = None,
@@ -768,7 +767,6 @@ class IkeaClient:
             return fn()
         except IkeaError:
             return default
-
 
 
 def _read_cache(path: Any, key: str, max_age: float) -> list[dict[str, Any]] | None:

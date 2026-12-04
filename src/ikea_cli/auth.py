@@ -25,7 +25,6 @@ REFRESH_MARGIN_SECONDS = 300
 PENDING_LOGIN_MAX_AGE = 15 * 60
 
 
-
 def make_pkce() -> tuple[str, str]:
 
     verifier = secrets.token_urlsafe(64)[:96]
@@ -60,7 +59,6 @@ def authorize_url(settings: Settings, challenge: str, state: str, *, mode: str =
     else:
         raise UsageError(f"Unknown login mode {mode!r}.")
     return f"https://{market.domain}/authorize?{urlencode(params)}"
-
 
 
 @dataclass
@@ -150,7 +148,6 @@ def _defer_interrupt() -> Iterator[None]:
         raise KeyboardInterrupt
 
 
-
 def jwt_claims(token: str) -> dict[str, Any]:
 
     try:
@@ -172,7 +169,6 @@ def parse_duration(value: Any, default: float = 3600.0) -> float:
             factor = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
             return float(m.group(1)) * factor
     return default
-
 
 
 @dataclass
@@ -268,7 +264,6 @@ def _iso(ts: float) -> str:
 
 
 class SessionStore:
-
     def __init__(self, paths: Paths) -> None:
         self.paths = paths
 
@@ -331,7 +326,6 @@ class SessionStore:
     def clear_pending(self) -> None:
         with contextlib.suppress(FileNotFoundError):
             self._pending_file.unlink()
-
 
 
 def _token_endpoint(market: AuthMarket) -> str:
@@ -424,7 +418,6 @@ def code_from_cookie(transport: Transport, settings: Settings, cookie: str, chal
     return parse_auth_response(resp.text)
 
 
-
 def fetch_guest_token(transport: Transport, country: str) -> dict[str, Any]:
     data = transport.json(
         "POST",
@@ -442,9 +435,7 @@ def fetch_guest_token(transport: Transport, country: str) -> dict[str, Any]:
     }
 
 
-
 class Auth:
-
     def __init__(self, settings: Settings, paths: Paths, transport: Transport, *, access_token: str | None = None) -> None:
         self.settings = settings
         self.paths = paths

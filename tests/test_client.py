@@ -25,7 +25,6 @@ def login(client, expires_in=3600):
     return tok
 
 
-
 def test_search_builds_request_and_normalizes(router, make_client):
     router.add("POST", SEARCH, load_fixture("search.json"))
     client = make_client(settings=Settings(country="ca", store="101", postal_code="zz99zz"))
@@ -122,7 +121,6 @@ def test_categories_are_parsed_and_cached(router, make_client):
     assert len(router.requests) == 1
 
 
-
 def test_product_details_from_page(router, make_client):
     router.add("GET", "https://www.ikea.com/ca/en/products/678/12345678.json", load_fixture("product_summary.json"))
     router.add("GET", "https://www.ikea.com/ca/en/p/testbord-side-table-white-12345678/", load_fixture("product_page.html"))
@@ -189,7 +187,6 @@ def test_product_page_without_data_returns_summary(router, make_client):
     assert p["price"] == 29.99
 
 
-
 def test_stores_cached_and_hidden_filtered(router, make_client):
     router.add("GET", STORES, load_fixture("stores.json"))
     client = make_client()
@@ -242,7 +239,6 @@ def test_stock_validation(make_client):
         make_client().stock(["123"])
 
 
-
 def test_delivery(router, make_client):
     add_guest(router)
     router.add(
@@ -267,7 +263,6 @@ def test_delivery(router, make_client):
 def test_delivery_needs_postal_code(make_client):
     with pytest.raises(UsageError):
         make_client().delivery([("12345678", 1)])
-
 
 
 def test_cart_show_as_guest(router, make_client):
@@ -399,7 +394,6 @@ def test_cart_api_errors_are_readable(router, make_client):
     assert "00000000: Item is invalid" in exc.value.message
 
 
-
 def test_lists_and_resolution(router, make_client):
     add_guest(router)
     router.add("POST", FAVS, load_fixture("favs_lists.json"))
@@ -443,7 +437,6 @@ def test_favourites_graphql_errors(router, make_client):
     with pytest.raises(ApiError) as exc:
         make_client().list_add([("00000000", 1)])
     assert exc.value.details == {"codes": ["INVALID_ITEM_NUMBER"]}
-
 
 
 def test_orders_need_login(make_client):
@@ -512,7 +505,6 @@ def test_order_not_found_and_bad_number(router, make_client):
         client.order("12; drop")
 
 
-
 def test_loyalty(router, make_client):
     router.add("GET", "https://api.wlo.ingka.com/loyalty/v1/ca/customer-data", load_fixture("customer_data.json"))
     router.add("GET", "https://api.wlo.ingka.com/loyalty/v1/token-balance", {"tokenBalance": 75})
@@ -549,7 +541,6 @@ def test_rewards(router, make_client):
     ]
 
 
-
 def test_network_errors_are_wrapped(make_client, router):
     def boom(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down", request=request)
@@ -565,7 +556,6 @@ def test_non_json_error_bodies(router, make_client):
         make_client().search("x")
     assert exc.value.status == 502
     assert "<html" not in exc.value.message
-
 
 
 def _unauthorized() -> httpx.Response:

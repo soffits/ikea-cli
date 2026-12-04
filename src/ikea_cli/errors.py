@@ -13,7 +13,6 @@ EXIT_CONFIG = 7
 
 
 class IkeaError(Exception):
-
     code = "error"
     exit_code = EXIT_ERROR
 
@@ -82,7 +81,6 @@ class NotFound(IkeaError):
 
 
 class ApiError(IkeaError):
-
     code = "api_error"
     exit_code = EXIT_API
 
@@ -98,7 +96,6 @@ class ApiError(IkeaError):
 
 
 class NotAvailable(ApiError):
-
     code = "not_available"
 
 

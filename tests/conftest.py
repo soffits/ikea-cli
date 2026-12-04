@@ -56,7 +56,6 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 
 class Router:
-
     def __init__(self) -> None:
         self.routes: list[tuple[str, str, str, Handler]] = []
         self.requests: list[httpx.Request] = []
