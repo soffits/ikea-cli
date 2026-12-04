@@ -1,9 +1,3 @@
-"""Several processes refreshing the same session at once must refresh exactly once.
-
-IKEA rotates refresh tokens: after a refresh the old token is rejected. Without the session lock and the
-re-check under it, parallel commands would either fail or refresh several times.
-"""
-
 from __future__ import annotations
 
 import json
@@ -37,7 +31,7 @@ def _worker(home: str, state, lock, barrier) -> str:
             state["count"] += 1
             new = f"refresh-{state['count'] + 1}"
             state["valid"] = new
-        time.sleep(0.3)  # keep the race window open after rotating
+        time.sleep(0.3)
         return httpx.Response(200, json={"access_token": access_token(expires_in=86400), "refresh_token": new, "expires_in": 86400})
 
     transport = Transport(httpx.Client(transport=httpx.MockTransport(token_server)))

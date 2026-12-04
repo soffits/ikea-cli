@@ -1,5 +1,3 @@
-"""The `ikea` command."""
-
 from __future__ import annotations
 
 import argparse
@@ -23,16 +21,13 @@ from .output import dump_json, envelope_error, envelope_ok, kv, money, table
 MAX_STDIN = 1_000_000
 
 
-# =========================================================================== parsing helpers
-
 
 class Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:  # pragma: no cover - exercised through main()
+    def error(self, message: str) -> None:  # pragma: no cover
         raise UsageError(message, hint=f"Run `{self.prog} --help` for usage.")
 
 
 def parse_item_spec(spec: str) -> tuple[str, int]:
-    """'30449908', '304.499.08:2', '30449908x3' or '30449908*3' -> (item, quantity)."""
 
     raw = spec.strip()
     qty = 1
@@ -42,12 +37,11 @@ def parse_item_spec(spec: str) -> tuple[str, int]:
             if tail.strip().isdigit() and head:
                 raw, qty = head.strip(), int(tail)
                 break
-    normalize.parse_item_ref(raw)  # validates; the API layer parses it again
+    normalize.parse_item_ref(raw)
     return raw, qty
 
 
 def read_items_file(path: str) -> list[tuple[str, int]]:
-    """Read items from a file ('-' for stdin): JSON list, or lines of 'item [qty]' / 'item,qty'."""
 
     text = _read_text(path)
     stripped = text.strip()
@@ -125,8 +119,6 @@ def parse_filters(values: Sequence[str] | None) -> dict[str, Any]:
     return out
 
 
-# =========================================================================== parser
-
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
@@ -151,7 +143,6 @@ def build_parser() -> argparse.ArgumentParser:
     def cmd(parent: Any, name: str, help_: str, **kw: Any) -> argparse.ArgumentParser:
         return parent.add_parser(name, help=help_, description=help_, parents=[common], **kw)
 
-    # auth
     a = cmd(sub, "auth", "log in, check or end your IKEA session")
     asub = a.add_subparsers(dest="action", metavar="ACTION", parser_class=Parser)
     lg = cmd(asub, "login", "log in with your browser (copy-paste, no password typed here)")
@@ -173,12 +164,10 @@ def build_parser() -> argparse.ArgumentParser:
     lo.add_argument("--local-only", action="store_true", help="only delete local files, do not contact IKEA")
     lo.add_argument("--forget-guest", action="store_true", help="also forget the guest session (its cart and lists become unreachable)")
 
-    # markets
     mk = cmd(sub, "markets", "list the IKEA countries and languages ikea-cli works with")
     mk.add_argument("query", nargs="?", help="only markets whose code or name contains this text")
     mk.add_argument("--all", action="store_true", help="also list countries whose IKEA website is separate and not supported")
 
-    # config
     c = cmd(sub, "config", "show or change settings")
     csub = c.add_subparsers(dest="action", metavar="ACTION", parser_class=Parser)
     cmd(csub, "show", "show the effective settings")
@@ -189,7 +178,6 @@ def build_parser() -> argparse.ArgumentParser:
     cu.add_argument("key", choices=SETTABLE_KEYS)
     cmd(csub, "path", "print where settings and the session are stored")
 
-    # search
     s = cmd(sub, "search", "search products")
     s.add_argument("query", nargs="?", help="search text")
     s.add_argument("--category", "-c", help="category id to browse (see `ikea categories`)")
@@ -218,7 +206,6 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("item")
     pr.add_argument("--quick", action="store_true", help="only the summary (one small request)")
 
-    # stores and stock
     st = cmd(sub, "stores", "list IKEA stores in the market")
     st.add_argument("query", nargs="?", help="filter by name or city")
     st.add_argument("--refresh", action="store_true", help="reload the store list (cached for a day)")
@@ -240,7 +227,6 @@ def build_parser() -> argparse.ArgumentParser:
     dv.add_argument("--postal-code", help="postal code (default from config)")
     dv.add_argument("--store", help="store for click & collect / in-store (default from config)")
 
-    # cart
     ca = cmd(sub, "cart", "your shopping cart (logged in: your real IKEA cart)")
     casub = ca.add_subparsers(dest="action", metavar="ACTION", parser_class=Parser)
     cmd(casub, "show", "show the cart with totals")
@@ -257,7 +243,6 @@ def build_parser() -> argparse.ArgumentParser:
     cco.add_argument("op", choices=["add", "remove"])
     cco.add_argument("code")
 
-    # favourites
     li = cmd(sub, "lists", "favourites lists (logged in: your account's lists)")
     lisub = li.add_subparsers(dest="action", metavar="ACTION", parser_class=Parser)
     lsh = cmd(lisub, "show", "show a list's items (default: the selected list)")
@@ -280,7 +265,6 @@ def build_parser() -> argparse.ArgumentParser:
     lrm.add_argument("items", nargs="+")
     lrm.add_argument("--list", "-l")
 
-    # orders
     o = cmd(sub, "orders", "your purchases (online orders and store receipts)")
     o.add_argument("--limit", "-n", type=int, default=argparse.SUPPRESS, help="purchases to show (default 20)")
     o.add_argument("--offset", type=int, default=argparse.SUPPRESS, help="skip this many purchases")
@@ -298,8 +282,6 @@ def build_parser() -> argparse.ArgumentParser:
     cmd(sub, "profile", "your IKEA account profile")
     return p
 
-
-# =========================================================================== command handlers
 
 Handler = Callable[[argparse.Namespace, "Context"], tuple[Any, str | None]]
 
@@ -339,8 +321,6 @@ def confirm(ctx: Context, question: str, yes: bool) -> None:
     if answer not in ("y", "yes"):
         raise UsageError("Cancelled.")
 
-
-# --------------------------------------------------------------------------- auth
 
 
 LOGIN_STEPS_PAGE = """\
@@ -450,7 +430,7 @@ def h_auth(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
             claims = auth.jwt_claims(token)
             if not claims.get("exp"):
                 raise LoginError("That does not look like an IKEA access token.")
-            session = a.complete_login({"access_token": token}, "access-token")  # checks expiry before saving
+            session = a.complete_login({"access_token": token}, "access-token")
             summary = session.summary()
             return summary, f"Imported access token{_who(summary)}. It cannot be refreshed; it expires {summary['expires_at']}."
         cookie = _read_text(args.cookie).strip()
@@ -504,8 +484,6 @@ def _who(summary: dict[str, Any]) -> str:
     return f" as {name}" if name else ""
 
 
-# --------------------------------------------------------------------------- config
-
 
 def h_config(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     action = args.action or "show"
@@ -555,7 +533,7 @@ def h_config(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
         trial[args.key] = value
         if ctx.settings.implicit_country and "country" not in trial:
             trial["country"] = ctx.settings.country
-        Settings(**{k: v for k, v in trial.items() if k in SETTABLE_KEYS})  # validate
+        Settings(**{k: v for k, v in trial.items() if k in SETTABLE_KEYS})
         save_config(ctx.paths, trial)
         return trial, "\n".join([f"Set {args.key} = {value}", *notes])
     if action == "unset":
@@ -627,8 +605,6 @@ def h_markets(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
         text += f"\nMarket list from ikea.com, {markets.table_date()}. Tested = guest features last checked live."
     return data, text
 
-
-# --------------------------------------------------------------------------- catalogue
 
 
 def h_search(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
@@ -735,8 +711,6 @@ def h_product(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
         parts.append(f"Images: {len(p['images'])} (see --json)")
     return p, "\n\n".join(x for x in parts if x)
 
-
-# --------------------------------------------------------------------------- stores, stock, delivery
 
 
 def h_stores(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
@@ -853,8 +827,6 @@ def h_delivery(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]
     return result, "\n".join(lines) + "\n\n" + table(rows, ["Item", "Delivery", "Collect", "In store", "Restock"])
 
 
-# --------------------------------------------------------------------------- cart
-
 
 def render_cart(cart: dict[str, Any], price: Callable[[Any, str | None], str] = money) -> str:
     who = "Guest cart" if cart.get("guest") else "Your IKEA cart"
@@ -921,8 +893,6 @@ def h_cart(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
     raise UsageError("Choose an action: show, add, set, remove, clear, coupon.")
 
 
-# --------------------------------------------------------------------------- favourites
-
 
 def render_list(lst: dict[str, Any], price: Callable[[Any, str | None], str] = money) -> str:
     title = f"{lst['name'] or '(unnamed list)'}{' [selected]' if lst['selected'] else ''}  id {lst['list_id']}"
@@ -969,8 +939,6 @@ def h_lists(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
         return lst, render_list(lst, ctx.money)
     raise UsageError("Unknown lists action.")
 
-
-# --------------------------------------------------------------------------- orders and loyalty
 
 
 def h_orders(args: argparse.Namespace, ctx: Context) -> tuple[Any, str | None]:
@@ -1088,13 +1056,10 @@ HANDLERS: dict[str, Handler] = {
 }
 
 
-# =========================================================================== main
-
 MARKET_FREE = ("config", "markets")
 
 
 def _save_implicit_country(ctx: Context) -> None:
-    """Earlier versions always used Canada without storing it; write it down once so it stays explicit."""
 
     current = read_config_file(ctx.paths)
     current.setdefault("country", ctx.settings.country)
@@ -1119,7 +1084,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return EXIT_USAGE
         ctx = Context(args, Paths.default())
         if args.command not in MARKET_FREE:
-            ctx.settings.market()  # clear error if no market is set or it can't be served
+            ctx.settings.market()
             if ctx.settings.implicit_country:
                 _save_implicit_country(ctx)
             if not ctx.settings.verified and not want_json:
@@ -1139,12 +1104,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         return _report(UsageError("Interrupted."), want_json)
     except BrokenPipeError:
-        # Output was piped into something like `head`; exit quietly.
         devnull = os.open(os.devnull, os.O_WRONLY)
         os.dup2(devnull, sys.stdout.fileno())
         return 0
     except Exception as exc:
-        # Last resort, e.g. IKEA changed a response shape. Never prints request data, only the error.
         if os.environ.get("IKEA_DEBUG") == "1":
             traceback.print_exc()
         detail = " ".join(str(exc).split())[:200]

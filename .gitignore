@@ -10,6 +10,5 @@ build/
 .secrets/
 *.log
 *.har
-# Local notes and scratch files
 NOTES.md
 analysis/

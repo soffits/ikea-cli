@@ -1,14 +1,3 @@
-"""High-level Python API for the IKEA website.
-
-Example::
-
-    from ikea_cli import IkeaClient
-
-    with IkeaClient(Settings(country="us")) as ikea:
-        results = ikea.search("kallax", limit=5)
-        stock = ikea.stock(["20275814"], store="<store-id>")
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -74,7 +63,6 @@ _CATEGORY_LINK_RE = re.compile(
 
 
 class IkeaClient:
-    """Talks to the IKEA web APIs for one market (country + language)."""
 
     def __init__(
         self,
@@ -87,12 +75,10 @@ class IkeaClient:
     ) -> None:
         self.paths = paths or Paths.default()
         self.settings = settings or load_settings(self.paths)
-        self.market = self.settings.market()  # fails early, with a clear message, if no usable market is set
+        self.market = self.settings.market()
         self.transport = Transport(http)
         self.auth = Auth(self.settings, self.paths, self.transport, access_token=access_token)
         self.force_guest = guest
-
-    # -- context manager
 
     def __enter__(self) -> IkeaClient:
         return self
@@ -112,7 +98,6 @@ class IkeaClient:
         return self.settings.language or self.market.default_language
 
     def require(self, feature: str, what: str) -> None:
-        """Fail early, and clearly, when IKEA's shared service for this feature does not serve the market."""
 
         if not self.market.offers(feature):
             raise NotAvailable(
@@ -121,7 +106,6 @@ class IkeaClient:
             )
 
     def format_price(self, value: Any, currency: str | None = None) -> str:
-        """Write a price the way IKEA does in this market and language, e.g. '$1,299.00' or '1 299,00 €'."""
 
         try:
             amount = float(value)
@@ -131,16 +115,9 @@ class IkeaClient:
             return f"{amount:,.2f} {currency}"
         return self.market.price_format(self.lang).format(amount, currency or self.market.currency)
 
-    # ======================================================================= authenticated requests
-
     def _authed(
         self, method: str, url: str, *, what: str, shopper: bool = False, headers: dict[str, str] | None = None, **kwargs: Any
     ) -> tuple[Any, bool]:
-        """Send a request with the account token (or, with ``shopper``, the guest token when not logged in).
-
-        Returns (json, is_guest). A 401 means IKEA no longer accepts the session: account sessions get one
-        forced refresh and retry for GET requests, then SessionExpired; a rejected guest token is forgotten.
-        """
 
         if shopper:
             token, is_guest = self.auth.shopper_token(guest=self.force_guest)
@@ -171,8 +148,6 @@ class IkeaClient:
                         raise
             raise SessionExpired("IKEA no longer accepts your session (HTTP 401).") from exc
 
-    # ======================================================================= search
-
     def search(
         self,
         query: str | None = None,
@@ -185,7 +160,6 @@ class IkeaClient:
         store: str | None = None,
         postal_code: str | None = None,
     ) -> dict[str, Any]:
-        """Search products by text, or browse a category (id such as '10653' or 'st001')."""
 
         if not query and not category:
             raise UsageError("Give a search text or a category.")
@@ -210,7 +184,6 @@ class IkeaClient:
             else:
                 filter_config[param] = [v for v in str(value).split(",") if v]
         if category and query:
-            # Text search inside a category: IKEA's subcategory filter keeps totals and paging right.
             filter_config["f-subcategories"] = [category]
         component: dict[str, Any] = {
             "component": "PRIMARY_AREA",
@@ -260,7 +233,6 @@ class IkeaClient:
         return normalize.suggestions(data or {})
 
     def categories(self, query: str | None = None) -> list[dict[str, Any]]:
-        """List product categories from the market's category index page."""
 
         cache_file = self.paths.cache_dir / f"categories-{self.cc}-{self.lang}.json"
         cats = _read_cache(cache_file, "categories", CATEGORIES_CACHE_SECONDS)
@@ -276,8 +248,6 @@ class IkeaClient:
             q = query.lower()
             cats = [c for c in cats if q in str(c.get("name") or "").lower() or q in str(c["id"]).lower()]
         return cats
-
-    # ======================================================================= products
 
     def product_summary(self, ref: str) -> dict[str, Any]:
         item_no, kind = normalize.parse_item_ref(ref)
@@ -300,7 +270,6 @@ class IkeaClient:
         raise NotFound(f"No product {normalize.format_item_no(item_no)} in IKEA {self.cc.upper()}.")
 
     def product(self, ref: str) -> dict[str, Any]:
-        """Full product details: price, rating, dimensions, packages, materials, variants, images."""
 
         summary = self.product_summary(ref)
         url = summary.get("url") or f"https://www.ikea.com/{self.cc}/{self.lang}/p/-{summary['item_no']}/"
@@ -318,8 +287,6 @@ class IkeaClient:
         detail["url"] = summary.get("url") or url
         detail["details_available"] = True
         return detail
-
-    # ======================================================================= stores and stock
 
     def stores(self, *, refresh: bool = False) -> list[dict[str, Any]]:
         cache_file = self.paths.cache_dir / f"stores-{self.cc}-{self.lang}.json"
@@ -349,7 +316,6 @@ class IkeaClient:
         raise UsageError(f"{ref!r} matches several stores: {names}. Use the store id.")
 
     def stock(self, refs: Iterable[str], *, store: str | None = None) -> list[dict[str, Any]]:
-        """Store stock and restock dates. With `store`, only that store is returned."""
 
         item_nos = list(dict.fromkeys(normalize.parse_item_ref(r)[0] for r in refs))
         if not item_nos:
@@ -375,14 +341,7 @@ class IkeaClient:
                 r["stores"] = [s for s in r["stores"] if s["store_id"] == str(store)]
         return result
 
-    # ======================================================================= delivery
-
     def postal_lookup(self, postal_code: str) -> dict[str, Any]:
-        """Region (state, province, county) and city for a postal code.
-
-        IKEA's lookup does not cover every market; there the postal code is used as given and
-        region and city are None.
-        """
 
         try:
             data = self.transport.json(
@@ -415,7 +374,6 @@ class IkeaClient:
         store: str | None = None,
         from_cart: bool = False,
     ) -> dict[str, Any]:
-        """Home delivery and click & collect options for a postal code (no checkout involved)."""
 
         self.require("delivery", "The delivery check")
         postal_code = postal_code or self.settings.postal_code
@@ -488,8 +446,6 @@ class IkeaClient:
             what="IKEA delivery",
         )
 
-    # ======================================================================= cart
-
     def _cart_base(self) -> str:
         return f"https://prod.cart.caas.selling.ingka.com/api/v1/{self.cc}"
 
@@ -532,7 +488,6 @@ class IkeaClient:
             raise NotFound(f"Not in the cart: {', '.join(normalize.format_item_no(m) for m in missing)}.", hint=hint)
 
     def cart_set(self, items: Iterable[tuple[str, int]]) -> dict[str, Any]:
-        """Set absolute quantities. A quantity of 0 removes the line. Every item must already be in the cart."""
 
         lines = _cart_lines(items, allow_zero=True)
         zero = [line["itemNo"] for line in lines if line["quantity"] == 0]
@@ -548,7 +503,6 @@ class IkeaClient:
         return result
 
     def cart_remove(self, refs: Iterable[str]) -> dict[str, Any]:
-        """Remove lines. Fails without changing anything if an item is not in the cart."""
 
         item_nos = list(dict.fromkeys(normalize.parse_item_ref(r)[0] for r in refs))
         if not item_nos:
@@ -563,7 +517,6 @@ class IkeaClient:
         return self._cart_result(data, is_guest)
 
     def cart_clear(self) -> dict[str, Any]:
-        # A cart that was never created answers 404; it is already empty.
         with contextlib.suppress(NotFound):
             self._cart("DELETE", "/groups/DEFAULT")
         return self.cart()
@@ -580,8 +533,6 @@ class IkeaClient:
         params["discountCodes"] = code.strip()
         data, is_guest = self._cart("DELETE", "/discount-codes", params=params)
         return self._cart_result(data, is_guest)
-
-    # ======================================================================= favourites
 
     def _favs(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         self.require("lists", "Favourites lists")
@@ -601,7 +552,6 @@ class IkeaClient:
         return [normalize.fav_list(lst) for lst in data.get("lists") or []]
 
     def resolve_list(self, ref: str | None) -> str | None:
-        """Turn a list id or name into a list id. None means the selected (default) list."""
 
         if not ref:
             return None
@@ -657,8 +607,6 @@ class IkeaClient:
         data = self._favs(queries.FAV_REMOVE, {"itemNos": item_nos, "listId": self.resolve_list(list_ref)})
         return normalize.fav_list(data.get("list") or {})
 
-    # ======================================================================= orders
-
     def _purchases(self, query: str, variables: dict[str, Any], *, allow_not_found: bool = False) -> dict[str, Any]:
         data, _ = self._authed(
             "POST",
@@ -682,7 +630,6 @@ class IkeaClient:
     def orders(self, *, limit: int = 20, offset: int = 0) -> dict[str, Any]:
         if limit < 1 or offset < 0 or offset + limit > 500:
             raise UsageError("Use a limit of at least 1 and keep offset + limit at 500 or less.")
-        # The service's `skip` counts pages of `take` items, so fetch from the start and slice.
         data = self._purchases(queries.PURCHASE_HISTORY, {"skip": 0, "take": offset + limit})
         history = data.get("historyData") or {}
         purchases = [normalize.purchase_summary(p) for p in (history.get("historicalPurchases") or [])[offset:]]
@@ -711,8 +658,6 @@ class IkeaClient:
             "deliveries": normalize.delivery_methods(order.get("deliveryMethods")),
         }
 
-    # ======================================================================= loyalty
-
     def _account_get(self, url: str, *, what: str, headers: dict[str, str] | None = None) -> Any:
         return self._authed("GET", url, headers={"accept": "*/*", "accept-language": self.lang, **(headers or {})}, what=what)[0]
 
@@ -730,7 +675,6 @@ class IkeaClient:
         )[0]
 
     def loyalty(self) -> dict[str, Any]:
-        """IKEA Family membership and rewards points."""
 
         customer = self._account_get(f"https://api.wlo.ingka.com/loyalty/v1/{self.cc}/customer-data", what="IKEA Family")
         cust = ((customer or {}).get("customers") or [{}])[0]
@@ -757,7 +701,6 @@ class IkeaClient:
         }
 
     def rewards(self) -> dict[str, Any]:
-        """Rewards you can redeem with points, and rewards you have already claimed."""
 
         base = f"https://www.ikea.com/{self.cc}/{self.lang}/lower-funnel-fragments/api/v1"
         balance = self._account_post(f"{base}/rewards-service/balance/", {"address": {"country": self.cc}}, what="IKEA rewards")
@@ -783,8 +726,6 @@ class IkeaClient:
                 }
             )
         out_offers.sort(key=lambda x: x["points"] or 0)
-        # The claimed-rewards shape could not be checked (it needs an account with claimed rewards); read only
-        # plain fields and leave the rest empty rather than guessing.
         claimed_items = []
         for r in (claimed or {}).get("items") or []:
             if not isinstance(r, dict):
@@ -829,11 +770,8 @@ class IkeaClient:
             return default
 
 
-# --------------------------------------------------------------------------- helpers
-
 
 def _read_cache(path: Any, key: str, max_age: float) -> list[dict[str, Any]] | None:
-    """Return a cached list of dicts if the cache file is fresh and well-formed, else None."""
 
     cached = read_private_json(path)
     if not isinstance(cached, dict):
@@ -890,13 +828,6 @@ def _graphql_data(data: Any, what: str) -> dict[str, Any]:
 
 
 def extract_page_props(page_html: str, item_no: str | None = None) -> dict[str, Any] | None:
-    """Find the product page's data block for `item_no` among the page's embedded JSON scripts.
-
-    A product page can embed data for several products: one hydrate script may hold
-    entries "0", "1", ... each with its own `pageProps.product`, and the first one is
-    not always the page's own product (it can be a related item). With `item_no`, only
-    a block whose product has that item number is returned; without it, the first block.
-    """
 
     want = _digits(item_no) if item_no else None
     for m in _HYDRATE_RE.finditer(page_html):

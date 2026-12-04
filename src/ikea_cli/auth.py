@@ -1,19 +1,3 @@
-"""IKEA account login (Auth0, authorization code + PKCE), session storage and guest tokens.
-
-How login works
----------------
-The IKEA login form is protected by a browser challenge, so a command-line program cannot
-fill it in. Instead the user signs in once in a normal browser. Auth0 then keeps a session
-for that browser. We create our own PKCE pair and ask Auth0 for a code with
-``prompt=none`` and ``response_mode=web_message``. Auth0 answers with a small HTML page
-on the accounts domain that contains the code. The user copies that page (or its address)
-back into the CLI, and we exchange the code for an access token and a refresh token.
-
-The website's own login page is the only allowed redirect address, and it immediately tries
-to redeem any ``?code=`` it sees with its own verifier, which uses up the code. The
-``web_message`` page avoids that because no website code runs there.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -41,11 +25,8 @@ REFRESH_MARGIN_SECONDS = 300
 PENDING_LOGIN_MAX_AGE = 15 * 60
 
 
-# --------------------------------------------------------------------------- PKCE and URLs
-
 
 def make_pkce() -> tuple[str, str]:
-    """Return (code_verifier, code_challenge) using S256."""
 
     verifier = secrets.token_urlsafe(64)[:96]
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
@@ -58,12 +39,6 @@ def redirect_uri(settings: Settings) -> str:
 
 
 def authorize_url(settings: Settings, challenge: str, state: str, *, mode: str = "page") -> str:
-    """Build the /authorize address.
-
-    ``mode="page"``: silent request that shows the code on an accounts.ikea.com page (needs a
-    browser that is already signed in). ``mode="redirect"``: normal interactive login that
-    ends on www.ikea.com with the code in the address fragment.
-    """
 
     market = settings.auth_market()
     params = {
@@ -87,8 +62,6 @@ def authorize_url(settings: Settings, challenge: str, state: str, *, mode: str =
     return f"https://{market.domain}/authorize?{urlencode(params)}"
 
 
-# --------------------------------------------------------------------------- parsing pasted input
-
 
 @dataclass
 class AuthResponse:
@@ -98,13 +71,11 @@ class AuthResponse:
     error_description: str | None = None
 
 
-# Auth0 writes either {"type":..,"response":{..}} or {type: .., response: {..}}; the inner object is flat JSON.
 _WEB_MESSAGE_RE = re.compile(r"authorizationResponse\s*=\s*\{.*?[\"']?response[\"']?\s*:\s*(\{[^{}]*\})", re.S)
 _BARE_CODE_RE = re.compile(r"^[A-Za-z0-9._~\-]{16,512}$")
 
 
 def parse_auth_response(text: str) -> AuthResponse:
-    """Extract code/state/error from a pasted page source, a redirect address or a bare code."""
 
     raw = html.unescape(text or "").strip()
     if not raw:
@@ -161,7 +132,6 @@ def explain_auth_error(resp: AuthResponse) -> LoginError:
 
 @contextlib.contextmanager
 def _defer_interrupt() -> Iterator[None]:
-    """Hold back Ctrl-C for a short critical step and deliver it afterwards."""
 
     if threading.current_thread() is not threading.main_thread():
         yield
@@ -169,7 +139,7 @@ def _defer_interrupt() -> Iterator[None]:
     received: list[Any] = []
     try:
         previous = signal.signal(signal.SIGINT, lambda signum, frame: received.append(signum))
-    except (ValueError, OSError):  # pragma: no cover - no signal support here
+    except (ValueError, OSError):  # pragma: no cover
         yield
         return
     try:
@@ -180,11 +150,8 @@ def _defer_interrupt() -> Iterator[None]:
         raise KeyboardInterrupt
 
 
-# --------------------------------------------------------------------------- JWT helpers
-
 
 def jwt_claims(token: str) -> dict[str, Any]:
-    """Decode a JWT payload without verifying it (only used for expiry and display)."""
 
     try:
         payload = token.split(".")[1]
@@ -196,7 +163,6 @@ def jwt_claims(token: str) -> dict[str, Any]:
 
 
 def parse_duration(value: Any, default: float = 3600.0) -> float:
-    """Parse ``expires_in`` values such as 86400, "86400" or "720h"."""
 
     if isinstance(value, (int, float)):
         return float(value)
@@ -207,8 +173,6 @@ def parse_duration(value: Any, default: float = 3600.0) -> float:
             return float(m.group(1)) * factor
     return default
 
-
-# --------------------------------------------------------------------------- session model
 
 
 @dataclass
@@ -246,7 +210,6 @@ class Session:
         return self.expires_in() <= margin
 
     def summary(self) -> dict[str, Any]:
-        """Non-secret facts about the session, for `ikea auth status`."""
 
         access = jwt_claims(self.access_token)
         ident = jwt_claims(self.id_token) if self.id_token else {}
@@ -273,12 +236,12 @@ def _number(value: Any, default: float = 0.0) -> float:
 
 
 def _lock_fd(fd: int) -> None:
-    if os.name == "nt":  # pragma: no cover - exercised on Windows only
+    if os.name == "nt":  # pragma: no cover
         import msvcrt
 
         while True:
             try:
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)  # retries for about 10 s, then raises
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
                 return
             except OSError:
                 continue
@@ -288,7 +251,7 @@ def _lock_fd(fd: int) -> None:
 
 
 def _unlock_fd(fd: int) -> None:
-    if os.name == "nt":  # pragma: no cover - exercised on Windows only
+    if os.name == "nt":  # pragma: no cover
         import msvcrt
 
         with contextlib.suppress(OSError):
@@ -305,7 +268,6 @@ def _iso(ts: float) -> str:
 
 
 class SessionStore:
-    """One session file per market, written atomically with mode 0600."""
 
     def __init__(self, paths: Paths) -> None:
         self.paths = paths
@@ -314,7 +276,6 @@ class SessionStore:
         return self.paths.state_dir / f"session-{country}.json"
 
     def load(self, country: str) -> Session | None:
-        """Return the stored session, None if there is none, or raise if the file is damaged."""
 
         path = self._file(country)
         if not path.exists():
@@ -343,7 +304,6 @@ class SessionStore:
 
     @contextlib.contextmanager
     def lock(self, country: str) -> Iterator[None]:
-        """Serialize changes to the session: IKEA rotates refresh tokens, so two parallel refreshes would log the user out."""
 
         self.paths.state_dir.mkdir(parents=True, exist_ok=True)
         lock_path = self.paths.state_dir / f".session-{country}.lock"
@@ -354,8 +314,6 @@ class SessionStore:
         finally:
             _unlock_fd(fd)
             os.close(fd)
-
-    # Pending login (PKCE verifier between `login --start` and `login --finish`)
 
     @property
     def _pending_file(self) -> Path:
@@ -374,8 +332,6 @@ class SessionStore:
         with contextlib.suppress(FileNotFoundError):
             self._pending_file.unlink()
 
-
-# --------------------------------------------------------------------------- Auth0 calls
 
 
 def _token_endpoint(market: AuthMarket) -> str:
@@ -446,7 +402,6 @@ def revoke_token(transport: Transport, settings: Settings, token: str) -> bool:
 
 
 def normalize_cookie(raw: str) -> str:
-    """Accept `value`, `auth0=value` or a whole Cookie header; return a Cookie header value."""
 
     raw = raw.strip().strip(";")
     if not raw:
@@ -461,7 +416,6 @@ def normalize_cookie(raw: str) -> str:
 
 
 def code_from_cookie(transport: Transport, settings: Settings, cookie: str, challenge: str, state: str) -> AuthResponse:
-    """Use a browser's Auth0 session cookie to get a code without any browser interaction."""
 
     url = authorize_url(settings, challenge, state, mode="page")
     resp = transport.request("GET", url, headers={"cookie": normalize_cookie(cookie), "accept": "text/html"}, what="IKEA login")
@@ -469,8 +423,6 @@ def code_from_cookie(transport: Transport, settings: Settings, cookie: str, chal
         raise LoginError(f"IKEA login returned HTTP {resp.status_code} for the session cookie.")
     return parse_auth_response(resp.text)
 
-
-# --------------------------------------------------------------------------- guest tokens
 
 
 def fetch_guest_token(transport: Transport, country: str) -> dict[str, Any]:
@@ -490,11 +442,8 @@ def fetch_guest_token(transport: Transport, country: str) -> dict[str, Any]:
     }
 
 
-# --------------------------------------------------------------------------- token provider
-
 
 class Auth:
-    """Gives API calls a valid token, refreshing or falling back to a guest token as needed."""
 
     def __init__(self, settings: Settings, paths: Paths, transport: Transport, *, access_token: str | None = None) -> None:
         self.settings = settings
@@ -502,8 +451,6 @@ class Auth:
         self.transport = transport
         self.store = SessionStore(paths)
         self._override = access_token or os.environ.get("IKEA_ACCESS_TOKEN") or None
-
-    # -- user sessions
 
     def session(self) -> Session | None:
         if self._override:
@@ -535,12 +482,6 @@ class Auth:
         return self.refresh().access_token
 
     def refresh(self, *, force: bool = False, rejected_token: str | None = None) -> Session:
-        """Renew the access token.
-
-        Runs under the session lock and re-reads the file first, so parallel commands refresh only once.
-        ``rejected_token``: the access token IKEA just refused; if the stored one differs, another process
-        already renewed it and that one is used instead.
-        """
 
         if self._override:
             raise UsageError("IKEA_ACCESS_TOKEN is set; it cannot be refreshed.")
@@ -550,17 +491,15 @@ class Auth:
             if current is None:
                 raise AuthRequired()
             if rejected_token is not None and current.access_token != rejected_token:
-                return current  # renewed by another process meanwhile
+                return current
             if not force and rejected_token is None and not current.is_expired(REFRESH_MARGIN_SECONDS):
-                return current  # another process refreshed it while we waited
+                return current
             if not current.refresh_token:
                 raise SessionExpired(hint="This session was imported without a refresh token. Run `ikea auth login`.")
             with _defer_interrupt():
                 return self._rotate(current)
 
     def _rotate(self, current: Session) -> Session:
-        # IKEA invalidates the old refresh token as soon as it answers, so the new one is written to disk
-        # before anything else can fail. Ctrl-C is held back for this short step by the caller.
         try:
             data = refresh_tokens(self.transport, self.settings, current.refresh_token or "")
         except LoginError as exc:
@@ -595,7 +534,7 @@ class Auth:
             try:
                 s = self.store.load(country)
             except SessionExpired:
-                s = None  # damaged file: nothing to revoke, just remove it
+                s = None
             if s and s.refresh_token and revoke:
                 try:
                     revoked = revoke_token(self.transport, self.settings, s.refresh_token)
@@ -622,8 +561,6 @@ class Auth:
             self.store.save(session)
         return session
 
-    # -- guest
-
     def guest_token(self) -> str:
         data = read_private_json(self.paths.guest_file)
         if (
@@ -638,7 +575,6 @@ class Auth:
         return fresh["access_token"]
 
     def forget_guest(self) -> bool:
-        """Drop the stored guest token. The guest cart and lists can't be reached afterwards."""
 
         if self.paths.guest_file.exists():
             self.paths.guest_file.unlink()
@@ -646,7 +582,6 @@ class Auth:
         return False
 
     def shopper_token(self, *, guest: bool = False) -> tuple[str, bool]:
-        """Token for cart and lists: the account if logged in, otherwise a guest. Returns (token, is_guest)."""
 
         if not guest and self.session() is not None:
             return self.user_token(), False
