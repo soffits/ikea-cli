@@ -54,9 +54,6 @@ def table(monkeypatch):
     markets.all_markets.cache_clear()
 
 
-# --------------------------------------------------------------------------- shipped table
-
-
 def test_shipped_table_is_consistent():
     found = markets.all_markets()
     assert len(found) >= 40
@@ -70,9 +67,6 @@ def test_shipped_table_is_consistent():
         assert cc not in found
     assert found["ca"].auth_domain == "ca.accounts.ikea.com"
     assert "cn" in markets.other_sites()
-
-
-# --------------------------------------------------------------------------- resolving
 
 
 def test_resolve_market_and_default_language(table):
@@ -101,9 +95,6 @@ def test_search_by_name_or_keyword(table):
     assert len(markets.search()) == 3
 
 
-# --------------------------------------------------------------------------- prices
-
-
 @pytest.mark.parametrize(
     ("fmt", "amount", "currency", "expected"),
     [
@@ -124,13 +115,10 @@ def test_price_format(fmt, amount, currency, expected):
 def test_client_formats_prices_per_language(table, isolated_env):
     with IkeaClient(Settings(country="aa"), paths=Paths.default()) as client:
         assert client.format_price(1234.5) == "1 234,50 A"
-        assert client.format_price(3, "ZZZ") == "3.00 ZZZ"  # a foreign currency is not given this market's symbol
+        assert client.format_price(3, "ZZZ") == "3.00 ZZZ"
         assert client.format_price(None) == "-"
     with IkeaClient(Settings(country="aa", language="en"), paths=Paths.default()) as client:
         assert client.format_price(1234.5) == "A$1,234.50"
-
-
-# --------------------------------------------------------------------------- settings
 
 
 def test_settings_need_a_market(table):
@@ -174,9 +162,6 @@ def test_earlier_guest_session_keeps_canada(isolated_env, monkeypatch):
     assert load_settings(paths).country is None
 
 
-# --------------------------------------------------------------------------- stores and postal codes
-
-
 def test_store_region_drops_country_prefix():
     raw = load_fixture("stores.json")[0]
     assert normalize.store({**raw, "address": {"stateProvinceCode": "GBABE"}}, "gb")["province"] == "ABE"
@@ -197,9 +182,6 @@ def test_delivery_without_postal_lookup(router, make_client):
     body = json.loads(router.last("POST", "/fulfilment").content)
     assert body["address"]["postalCode"] == "99999" and body["address"]["stateCode"] == ""
     assert result["province"] is None
-
-
-# --------------------------------------------------------------------------- command line
 
 
 @pytest.fixture
@@ -299,7 +281,7 @@ def test_features_not_served_fail_early(table, router, isolated_env):
     with pytest.raises(NotAvailable, match="Favourites lists"):
         client.lists()
     assert router.requests == []
-    assert markets.get("aa").offers("cart")  # not checked -> assumed available
+    assert markets.get("aa").offers("cart")
 
 
 def test_markets_table_shows_missing_features(run, table):

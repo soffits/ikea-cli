@@ -25,9 +25,6 @@ def login(client, expires_in=3600):
     return tok
 
 
-# --------------------------------------------------------------------------- search
-
-
 def test_search_builds_request_and_normalizes(router, make_client):
     router.add("POST", SEARCH, load_fixture("search.json"))
     client = make_client(settings=Settings(country="ca", store="101", postal_code="zz99zz"))
@@ -83,7 +80,7 @@ def test_search_text_within_category_uses_server_filter(router, make_client):
     assert body["searchParameters"] == {"input": "chair", "type": "QUERY"}
     assert body["components"][0]["filterConfig"]["f-subcategories"] == ["10000"]
     assert body["components"][0]["window"]["offset"] == 24
-    assert result["total"] == 42  # the server's total, not a client-side count
+    assert result["total"] == 42
     assert result["query"] == "chair" and result["category"] == "10000"
 
 
@@ -124,9 +121,6 @@ def test_categories_are_parsed_and_cached(router, make_client):
     assert len(router.requests) == 1
 
 
-# --------------------------------------------------------------------------- products
-
-
 def test_product_details_from_page(router, make_client):
     router.add("GET", "https://www.ikea.com/ca/en/products/678/12345678.json", load_fixture("product_summary.json"))
     router.add("GET", "https://www.ikea.com/ca/en/p/testbord-side-table-white-12345678/", load_fixture("product_page.html"))
@@ -165,7 +159,6 @@ def test_product_from_url_and_not_found(router, make_client):
 
 
 def test_product_page_with_several_products_picks_the_requested_one(router, make_client):
-    # Product pages can embed data for other products before the page's own one.
     router.add("GET", "https://www.ikea.com/ca/en/products/678/12345678.json", load_fixture("product_summary.json"))
     router.add("GET", "https://www.ikea.com/ca/en/p/testbord-side-table-white-12345678/", load_fixture("product_page_multi.html"))
     p = make_client().product("123.456.78")
@@ -192,9 +185,6 @@ def test_product_page_without_data_returns_summary(router, make_client):
     p = make_client().product("12345678")
     assert p["details_available"] is False
     assert p["price"] == 29.99
-
-
-# --------------------------------------------------------------------------- stores and stock
 
 
 def test_stores_cached_and_hidden_filtered(router, make_client):
@@ -224,7 +214,7 @@ def test_stock(router, make_client):
     item = result[0]
     assert item["home_delivery"]["status"] == "in stock"
     stores = {s["store_id"]: s for s in item["stores"]}
-    assert set(stores) == {"101", "202"}  # unit 9999 without stock data is skipped
+    assert set(stores) == {"101", "202"}
     assert stores["101"]["quantity"] == 12
     assert stores["101"]["locations"] == [{"division": "SELF_SERVE", "aisle": "7", "bin": "12"}]
     assert stores["202"]["status"] == "out of stock"
@@ -247,9 +237,6 @@ def test_stock_validation(make_client):
         make_client().stock([str(10000000 + i) for i in range(51)])
     with pytest.raises(UsageError):
         make_client().stock(["123"])
-
-
-# --------------------------------------------------------------------------- delivery
 
 
 def test_delivery(router, make_client):
@@ -276,9 +263,6 @@ def test_delivery(router, make_client):
 def test_delivery_needs_postal_code(make_client):
     with pytest.raises(UsageError):
         make_client().delivery([("12345678", 1)])
-
-
-# --------------------------------------------------------------------------- cart
 
 
 def test_cart_show_as_guest(router, make_client):
@@ -410,9 +394,6 @@ def test_cart_api_errors_are_readable(router, make_client):
     assert "00000000: Item is invalid" in exc.value.message
 
 
-# --------------------------------------------------------------------------- favourites
-
-
 def test_lists_and_resolution(router, make_client):
     add_guest(router)
     router.add("POST", FAVS, load_fixture("favs_lists.json"))
@@ -456,9 +437,6 @@ def test_favourites_graphql_errors(router, make_client):
     with pytest.raises(ApiError) as exc:
         make_client().list_add([("00000000", 1)])
     assert exc.value.details == {"codes": ["INVALID_ITEM_NUMBER"]}
-
-
-# --------------------------------------------------------------------------- orders
 
 
 def test_orders_need_login(make_client):
@@ -527,9 +505,6 @@ def test_order_not_found_and_bad_number(router, make_client):
         client.order("12; drop")
 
 
-# --------------------------------------------------------------------------- loyalty
-
-
 def test_loyalty(router, make_client):
     router.add("GET", "https://api.wlo.ingka.com/loyalty/v1/ca/customer-data", load_fixture("customer_data.json"))
     router.add("GET", "https://api.wlo.ingka.com/loyalty/v1/token-balance", {"tokenBalance": 75})
@@ -566,9 +541,6 @@ def test_rewards(router, make_client):
     ]
 
 
-# --------------------------------------------------------------------------- transport
-
-
 def test_network_errors_are_wrapped(make_client, router):
     def boom(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down", request=request)
@@ -584,9 +556,6 @@ def test_non_json_error_bodies(router, make_client):
         make_client().search("x")
     assert exc.value.status == 502
     assert "<html" not in exc.value.message
-
-
-# --------------------------------------------------------------------------- review round: 401 handling and removals
 
 
 def _unauthorized() -> httpx.Response:

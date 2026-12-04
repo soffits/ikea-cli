@@ -1,15 +1,3 @@
-"""Checks against the real IKEA website. Skipped unless you opt in:
-
-    IKEA_LIVE=1 uv run pytest -m live
-    IKEA_LIVE=1 IKEA_LIVE_MARKETS=us/en,de/de,jp/ja uv run pytest -m live
-
-Only guest sessions and public endpoints are used. Each market picks its own sample product
-(from a search), store (the first full-size store in IKEA's store list) and postal code (that
-store's), unless IKEA_LIVE_STORE / IKEA_LIVE_POSTAL_CODE are set. To also run read-only checks
-on your own account (cart view, lists, orders, loyalty; nothing is changed), additionally set
-IKEA_LIVE_ACCOUNT=1 and IKEA_ACCESS_TOKEN; that runs in the first market listed.
-"""
-
 from __future__ import annotations
 
 import os
@@ -40,11 +28,10 @@ def _settings(market: str) -> Settings:
 def guest(request):
     with IkeaClient(_settings(request.param), paths=Paths.default(), guest=True) as client:
         yield client
-        time.sleep(0.5)  # stay polite
+        time.sleep(0.5)
 
 
 def sample_item(client: IkeaClient) -> str:
-    """An ordinary product sold online in this market."""
 
     for text in ("LACK", "KALLAX", "BILLY"):
         for item in client.search(text, limit=10)["items"]:
@@ -133,7 +120,6 @@ def test_guest_list_cycle(guest):
 
 
 def test_login_link(guest):
-    """IKEA's login service accepts our login link for this market (no sign-in happens)."""
 
     if not guest.market.auth_domain:
         pytest.skip("this market signs in without a public client id")

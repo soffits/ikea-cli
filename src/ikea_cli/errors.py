@@ -1,5 +1,3 @@
-"""Error types. Each one maps to a stable exit code and a short machine-readable code."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -15,8 +13,6 @@ EXIT_CONFIG = 7
 
 
 class IkeaError(Exception):
-    """Base class for every error raised by ikea-cli."""
-
     code = "error"
     exit_code = EXIT_ERROR
 
@@ -85,8 +81,6 @@ class NotFound(IkeaError):
 
 
 class ApiError(IkeaError):
-    """IKEA answered, but with an error."""
-
     code = "api_error"
     exit_code = EXIT_API
 
@@ -102,8 +96,6 @@ class ApiError(IkeaError):
 
 
 class NotAvailable(ApiError):
-    """IKEA does not offer this feature in the chosen market."""
-
     code = "not_available"
 
 

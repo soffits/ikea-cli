@@ -1,5 +1,3 @@
-"""Human-readable rendering and the JSON envelope."""
-
 from __future__ import annotations
 
 import json
@@ -52,7 +50,6 @@ def _truncate(text: str, width: int) -> str:
 
 
 def table(rows: Sequence[Sequence[Any]], headers: Sequence[str], *, align_right: Sequence[int] = (), max_width: int | None = None) -> str:
-    """Render a plain fixed-width table. The widest text column shrinks to fit the terminal."""
 
     cells = [[_cell(v) for v in row] for row in rows]
     heads = [str(h) for h in headers]
@@ -83,7 +80,6 @@ def table(rows: Sequence[Sequence[Any]], headers: Sequence[str], *, align_right:
 
 
 def money(value: Any, currency: str | None = None, fmt: PriceFormat | None = None) -> str:
-    """Format a price. With ``fmt`` (the market's price format) it looks like prices on ikea.com."""
 
     if value is None:
         return "-"

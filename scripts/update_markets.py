@@ -57,7 +57,6 @@ def get(url: str, **kw: Any) -> httpx.Response:
 
 
 def send(method: str, url: str, **kw: Any) -> httpx.Response:
-    """One request with a short pause after it; timeouts and connection errors are retried (all calls here are read-only)."""
 
     for attempt in range(3):
         try:
@@ -73,7 +72,7 @@ def send(method: str, url: str, **kw: Any) -> httpx.Response:
 def english_name(code: str, keywords: list[str]) -> str:
     try:
         import pycountry
-    except ImportError:  # names fall back to IKEA's own keywords
+    except ImportError:
         return keywords[0] if keywords else code.upper()
     country = pycountry.countries.get(alpha_2=code.upper())
     if country is None:
@@ -85,7 +84,6 @@ HREFLANG_RE = re.compile(r'hreflang="([a-z]{2})-([A-Za-z]{2})" href="https://www
 
 
 def load_platform() -> dict[str, list[str]]:
-    """Country -> languages, from the hreflang links on www.ikea.com (IKEA's own order)."""
 
     out: dict[str, list[str]] = {}
     for _hl_lang, _hl_cc, cc, lang in HREFLANG_RE.findall(get("https://www.ikea.com/").text):
@@ -100,7 +98,7 @@ def load_regions() -> dict[str, Any]:
 
 
 def default_language(cc: str, languages: list[str]) -> str:
-    resp = get(f"https://www.ikea.com/{cc}/")  # no Accept-Language, so IKEA picks its own default
+    resp = get(f"https://www.ikea.com/{cc}/")
     location = str(resp.url.join(resp.headers.get("location", ""))) if resp.is_redirect else ""
     m = PLATFORM_RE.match(location)
     if m and m.group(1) == cc and m.group(2) in languages:
@@ -128,7 +126,6 @@ def auth_settings(cc: str, lang: str) -> dict[str, str] | None:
 
 
 def login_link_accepted(cc: str, lang: str, settings: dict[str, str]) -> bool:
-    """Open the interactive login link (no sign-in happens) and check Auth0 shows its login page, not an error."""
 
     params = {
         "client_id": settings["client_id"],
@@ -151,7 +148,6 @@ CART_BFF_CLIENT_ID = "c3077c7d-d57c-4206-9a77-a55e01211b1b"
 
 
 def guest_features(cc: str, lang: str) -> dict[str, bool]:
-    """Which shared services accept this market, read-only and as a guest: cart, favourites, delivery check."""
 
     resp = send(
         "POST",
@@ -174,7 +170,6 @@ def guest_features(cc: str, lang: str) -> dict[str, bool]:
         json={"query": "{lists{listId}}", "variables": {}},
         headers={**auth, "x-client-id": FAVOURITES_CLIENT_ID},
     )
-    # An empty item list is rejected either way; only an unknown country is reported as "invalid_enum_value".
     delivery = send(
         "POST",
         "https://web-api.ikea.com/cart-bff-cf/api/v2/fulfilment",
@@ -215,10 +210,7 @@ def _search(cc: str, lang: str, sort: str, text: str) -> list[dict[str, Any]]:
 
 
 def price_format(cc: str, lang: str) -> tuple[str | None, dict[str, Any] | None]:
-    """Learn currency, symbol position, grouping and decimals from prices IKEA shows."""
 
-    # Product names are the same in every language: a large range for big prices (grouping), and
-    # small items for decimals.
     products = (
         _search(cc, lang, "PRICE_HIGH_TO_LOW", "PAX")
         + _search(cc, lang, "PRICE_LOW_TO_HIGH", "GLIMMA")
@@ -246,10 +238,8 @@ def price_format(cc: str, lang: str) -> tuple[str | None, dict[str, Any] | None]
     if not seen:
         return None, None
     if not fmt["group"]:
-        # No price was large enough to show grouping; use a space if the decimal mark is a comma, else a comma.
         fmt["group"] = "\u00a0" if fmt["decimal"] == "," else ","
     if fmt["decimals"] and fmt["group"] == fmt["decimal"]:
-        # Some markets send the same mark for both (e.g. "3.685.00"); drop grouping rather than be ambiguous.
         fmt["group"] = ""
     return currency, fmt
 
@@ -278,7 +268,7 @@ def build(only: set[str] | None) -> dict[str, Any]:
             m = PLATFORM_RE.match(target or "")
             entry: dict[str, Any] = {"name": name, "url": target}
             if m:
-                entry["served_by"] = m.group(1)  # e.g. Luxembourg is served by the Belgian site
+                entry["served_by"] = m.group(1)
             other[cc] = entry
             continue
         if only and cc not in only:

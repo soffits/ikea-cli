@@ -1,5 +1,3 @@
-"""Thin HTTP layer: one place for headers, timeouts and turning failures into IkeaError."""
-
 from __future__ import annotations
 
 import time
@@ -59,7 +57,6 @@ class Transport:
             except httpx.TransportError as exc:
                 err = exc
                 message = f"Could not reach {what}: {exc.__class__.__name__}."
-            # Only idempotent requests are retried.
             if attempt >= self.retries or method.upper() not in {"GET", "HEAD"}:
                 raise NetworkError(message, hint="Check your internet connection and try again.") from err
             attempt += 1
@@ -83,7 +80,6 @@ def _short(text: str, limit: int = 300) -> str:
 
 
 def api_error_from_response(resp: httpx.Response, what: str) -> IkeaError:
-    """Build a readable error from the different error shapes IKEA services use."""
 
     status = resp.status_code
     body: Any = None
